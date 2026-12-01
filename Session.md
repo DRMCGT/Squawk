@@ -176,3 +176,79 @@ and let the tester name the export file. **Status: done.**
 - Go/CLI work is parked, not deleted (still the Android + screenshot path).
 - Advanced cloud/SaaS phase (cloud sandbox, LLM-driven review) tracked
   separately, not part of this MVP.
+
+## Session 7 — Branding, README overhaul + widget distribution fix (2026-09-13)
+
+**Goal:** ship a visual identity for the OSS repo, make the `widget/` package
+installable by an external developer (not just a local clone), and polish the
+README before "closing" the project. **Status: done** (one manual step
+remaining: `npm publish`).
+
+**Commits (in order):** `5fba387` (branding + README), `cb340d1` (widget repo
+metadata), `17852b0` (drop prepare), `2f2f2d8` (CJS fix), `5f7e432` (README
+install docs), `c214907` (publish prep), `7ff8bab` (demo GIFs).
+
+### Branding (done by Gemini 3.6, then verified/fixed)
+- Full logo system generated under `assets/branding/`: `squawk-logo{,-dark,-light}.svg`,
+  `squawk-mark.svg`, `squawk-mark-monochrome.svg`, `favicon.svg`,
+  `social-preview.svg` (1280x640), plus `BRAND.md` (palette: Radar Blue
+  `#0284c7` / Electric Signal `#38bdf8` / Transponder Amber `#f59e0b` / Deep
+  Space `#0b0f19`; typography; usage & misuse; PNG export commands).
+- README overhaul: centered logo with dark/light `<picture>` switching,
+  tagline, "Why Squawk?", ASCII workflow diagram, Products split (Go CLI vs
+  Web Widget), restored commands and sections.
+- **Agent review fixed:** badges pointed at nonexistent anchors; the npm badge
+  claimed a package that isn't published; "exact DOM element paths" was
+  over-claimed as CLI telemetry (DOM selection is widget-only); `file:///`
+  absolute links in `BRAND.md` replaced with relative ones; trailing
+  whitespace removed. `git diff --check` clean; all SVGs XML-validated.
+
+### Distribution story for `widget/` (the real bug)
+- Discovered **`require("squawk-widget")` returned an empty module**: the
+  package is `"type": "module"`, and Node only treats `.cjs` as CommonJS — the
+  bundle was named `dist/squawk.cjs.js`, so it was parsed as ESM. Fixed by
+  renaming to `dist/squawk.cjs` and updating `main`/`exports.require`.
+- Added `repository` (with `directory: widget`), `homepage`, `bugs` metadata.
+- **`#path:` git-subdirectory install is pnpm-only** — npm and Yarn don't
+  support it (npm closed that feature request years ago). Documented the
+  working command: `pnpm add "github:DRMCGT/Squawk#path:widget"`.
+- A `prepare` script was tried then removed: it forces pnpm consumers into an
+  `allowBuilds` allowlist (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`) and is
+  unnecessary since `dist/` is committed.
+- Verified end-to-end from GitHub in a throwaway project: installs in ~2s,
+  **zero transitive dependencies**, both ESM import and CJS require expose all
+  9 named exports, no consumer-side build step. 89 widget tests pass; size gate
+  passes (14,486 / 15,360 bytes).
+- `prepublishOnly` = `npm run check` (build + test + size gate).
+
+### Demo GIFs (done by Gemini)
+- "See it in action" README section with `cli-demo.gif` (Go CLI `squawk watch`,
+  720x414, ~438KB) and `widget-demo.gif` (element picker + export, 800x380,
+  ~130KB). Note: GIFs are large and bloat the repo — worth replacing with a
+  compressed/smaller encoding later if the repo grows.
+
+### Decisions
+- No dedicated project page/website for now — the GitHub README is the landing
+  page; a site only earns its keep after the npm publish, demo/analytics, and
+  a hosted roadmap exist.
+- Keep the unscoped **`squawk-widget`** npm name (confirmed available, npm
+  returns 404). Do **not** use `@squawk/widget` — `@squawk` is an unrelated
+  aviation-library org on npm.
+- `publishConfig.access: public` added; a stray `playwright` runtime dependency
+  (added transiently for GIF recording) was removed so the widget stays
+  dependency-free.
+
+### SEO / stars recommendations (not applied yet, manual on GitHub)
+- Set repo description + topics (`qa`, `testing`, `bug-reporting`,
+  `developer-tools`, `ai-coding-assistant`, etc.).
+- Upload a PNG social preview (repo Settings → Social preview) converted from
+  `social-preview.svg` (e.g. `rsvg-convert -w 1280 -h 640`).
+- Add CONTRIBUTING.md, issue templates, and a clean v0.3+ release with
+  changelog + demo.
+
+### Remaining / manual (repo owner)
+- **`cd widget && npm publish`** — the one blocking step to make the widget
+  installable by everyone via `npm install squawk-widget`; then simplify the
+  README install section back to the registry one-liner. Not automated, not
+  pushed.
+- Repo description/topics and social preview PNG (see above).
